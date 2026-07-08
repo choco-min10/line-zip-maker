@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>スタンプ申請ZIPメーカー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#FCFCF8;
+  --ink:#22211E;
+  --line:#D8D6CE;
+  --accent:#06C755;
+  --accent-dark:#049A42;
+  --soft:#F1F0E9;
+  --muted:#8A887F;
+  --warn:#E07A2E;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  font-family:'Zen Maru Gothic',sans-serif;
+  background:var(--paper);color:#22211E;line-height:1.6;
+  padding-bottom:130px;
+}
+header{padding:28px 20px 18px;border-bottom:2px dashed var(--line);max-width:720px;margin:0 auto;}
+header h1{font-size:1.3rem;font-weight:900;letter-spacing:.04em;display:flex;align-items:center;gap:10px;color:#22211E;}
+header h1 .badge{background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.08em;}
+header p{font-size:.8rem;color:var(--muted);margin-top:6px;}
+main{max-width:720px;margin:0 auto;padding:8px 20px 40px;}
+section{padding:20px 0 6px;border-bottom:1px solid var(--soft);}
+.sec-label{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.12em;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.sec-label::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--accent);flex-shrink:0;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.chip{font-family:inherit;font-size:.85rem;font-weight:500;padding:7px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:#22211E;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.chip:active{transform:scale(.95);}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+.drop{
+  border:2px dashed var(--line);border-radius:20px;background:#fff;
+  padding:34px 16px;text-align:center;cursor:pointer;margin-bottom:12px;
+  color:#22211E;
+}
+.drop strong{font-weight:900;}
+.drop .sub{font-size:.75rem;color:var(--muted);margin-top:4px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-bottom:12px;}
+.card{
+  background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  padding:6px;position:relative;color:#22211E;
+}
+.card.main-sel{border-color:var(--accent);border-width:2.5px;}
+.card .num{
+  position:absolute;top:4px;left:4px;background:#22211E;color:#fff;
+  font-size:.65rem;font-weight:700;padding:1px 7px;border-radius:999px;z-index:2;
+}
+.card .star{
+  position:absolute;top:4px;right:4px;z-index:2;background:var(--accent);color:#fff;
+  font-size:.6rem;font-weight:700;padding:1px 6px;border-radius:999px;display:none;
+}
+.card.main-sel .star{display:block;}
+.thumb{
+  width:100%;aspect-ratio:37/32;object-fit:contain;border-radius:8px;
+  background:
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%),
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%);
+  background-size:14px 14px;background-position:0 0,7px 7px;background-color:#fff;
+}
+.status{font-size:.6rem;font-weight:700;margin-top:4px;line-height:1.4;}
+.status .ok{color:var(--accent-dark);}
+.status .fix{color:var(--warn);}
+.card-btns{display:flex;justify-content:space-between;gap:4px;margin-top:5px;}
+.card-btns button{
+  font-family:inherit;font-size:.7rem;font-weight:700;flex:1;
+  border:1.5px solid var(--line);background:#fff;color:#22211E;
+  border-radius:8px;padding:3px 0;cursor:pointer;
+}
+.card-btns .del{color:#C0392B;}
+.summary{
+  background:#fff;border:2px solid #22211E;border-radius:20px;
+  box-shadow:5px 5px 0 var(--soft);padding:16px;margin-top:20px;
+  font-size:.85rem;color:#22211E;
+}
+.summary .row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--soft);}
+.summary .row:last-child{border-bottom:none;}
+.summary .val{font-weight:900;}
+.summary .val.ng{color:var(--warn);}
+.hint{font-size:.72rem;color:var(--muted);margin:4px 0 12px 4px;}
+.copybar{
+  position:fixed;bottom:0;left:0;right:0;background:rgba(252,252,248,.94);
+  backdrop-filter:blur(6px);border-top:1.5px solid var(--line);
+  padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;justify-content:center;
+}
+.btn{font-family:inherit;font-weight:700;font-size:.95rem;padding:13px 26px;border-radius:999px;cursor:pointer;border:2px solid #22211E;}
+.btn:active{transform:scale(.96);}
+.btn-main{background:var(--accent);border-color:var(--accent);color:#fff;flex:1;max-width:420px;}
+.btn-main:disabled{background:#C9C7BE;border-color:#C9C7BE;cursor:not-allowed;}
+.btn-sub{background:#fff;color:#22211E;}
+#fileInput{display:none;}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>スタンプ申請ZIPメーカー <span class="badge">for LINE Creators Market</span></h1>
+  <p>リネーム・リサイズ・メイン/タブ画像生成・ZIP化まで一気に</p>
+</header>
+
+<main>
+
+<section>
+  <div class="sec-label">タイプ</div>
+  <div class="chips" id="mode">
+    <button class="chip on" data-v="stamp">スタンプ（370×320）</button>
+    <button class="chip" data-v="emoji">絵文字（180×180）</button>
+  </div>
+  <div class="hint" id="modeHint">スタンプ：01〜40にリネーム＋main.png(240×240)とtab.png(96×74)を自動生成します</div>
+</section>
+
+<section>
+  <div class="sec-label">画像を追加</div>
+  <div class="drop" id="drop">
+    <strong>タップして画像を選択</strong>
+    <div class="sub">複数選択OK／ファイル名順に並びます／透過PNG推奨</div>
+  </div>
+  <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple>
+  <div class="grid" id="grid"></div>
+  <div class="hint" id="mainHint">★ サムネイルをタップするとメイン画像（ショップ表示用）に指定できます</div>
+</section>
+
+<div class="summary" id="summary" style="display:none;">
+  <div class="row"><span>枚数</span><span class="val" id="sCount">0</span></div>
+  <div class="row"><span>セット枚数（8/16/24/32/40）</span><span class="val" id="sValid">-</span></div>
+  <div class="row" id="mainRow"><span>メイン画像</span><span class="val" id="sMain">未選択</span></div>
+  <div class="row"><span>要リサイズ</span><span class="val" id="sResize">0枚</span></div>
+  <div class="row"><span>背景が不透過かも</span><span class="val" id="sOpaque">0枚</span></div>
+</div>
+
+</main>
+
+<div class="copybar">
+  <button class="btn btn-sub" id="clearBtn">全削除</button>
+  <button class="btn btn-main" id="zipBtn" disabled>申請用ZIPを作成</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let items = [];   // {file, name, img, w, h, opaque, needResize, isMain}
+let mode = 'stamp';
+const SPEC = {
+  stamp:{w:370,h:320,margin:10,digits:2,main:true},
+  emoji:{w:180,h:180,margin:6, digits:3,main:false}
+};
+
+// タイプ切替
+$('#mode').addEventListener('click', e=>{
+  const c = e.target.closest('.chip'); if(!c) return;
+  document.querySelectorAll('#mode .chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on');
+  mode = c.dataset.v;
+  $('#modeHint').textContent = mode==='stamp'
+    ? 'スタンプ：01〜40にリネーム＋main.png(240×240)とtab.png(96×74)を自動生成します'
+    : '絵文字：001〜にリネームします（メイン画像は申請画面で番号指定するため生成不要）';
+  $('#mainHint').style.display = mode==='stamp' ? '' : 'none';
+  $('#mainRow').style.display = mode==='stamp' ? '' : 'none';
+  items.forEach(recheck);
+  render();
+});
+
+$('#drop').onclick = ()=> $('#fileInput').click();
+$('#fileInput').onchange = async e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  if(!files.length) return;
+  const dropEl = $('#drop');
+  const orig = dropEl.innerHTML;
+  dropEl.innerHTML = '<strong>読み込み中…</strong><div class="sub">HEICは変換に少し時間がかかります</div>';
+  const failed = [];
+  for(const f of files){
+    try{
+      let file = f;
+      const isHeic = /\.hei[cf]$/i.test(f.name) || /heic|heif/i.test(f.type);
+      if(isHeic){
+        const converted = await heic2any({blob:f, toType:'image/png'});
+        const blob = Array.isArray(converted) ? converted[0] : converted;
+        file = new File([blob], f.name.replace(/\.hei[cf]$/i,'.png'), {type:'image/png'});
+      }
+      const img = await loadImage(file);
+      const it = {file, name:file.name, img, w:img.naturalWidth, h:img.naturalHeight, isMain:false};
+      analyze(it);
+      items.push(it);
+    }catch(err){
+      console.error(f.name, err);
+      failed.push(f.name);
+    }
+  }
+  items.sort((a,b)=> a.name.localeCompare(b.name,'ja',{numeric:true}));
+  dropEl.innerHTML = orig;
+  render();
+  if(failed.length){
+    alert('読み込めなかった画像があります：\n' + failed.join('\n'));
+  }
+};
+
+function loadImage(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onerror = ()=>rej(new Error('ファイルを読み取れませんでした'));
+    r.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>res(img);
+      img.onerror = ()=>rej(new Error('画像として解釈できませんでした'));
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+// 透過チェック（四隅＋辺の中央のアルファを見る）
+function analyze(it){
+  const c = document.createElement('canvas');
+  c.width = it.w; c.height = it.h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(it.img,0,0);
+  const pts = [[0,0],[it.w-1,0],[0,it.h-1],[it.w-1,it.h-1],[Math.floor(it.w/2),0],[0,Math.floor(it.h/2)]];
+  let opaqueCount = 0;
+  for(const [x,y] of pts){
+    const a = ctx.getImageData(x,y,1,1).data[3];
+    if(a === 255) opaqueCount++;
+  }
+  it.opaque = opaqueCount === pts.length; // 全部不透明→背景ベタの可能性
+  recheck(it);
+}
+function recheck(it){
+  const s = SPEC[mode];
+  it.needResize = !(it.w === s.w && it.h === s.h);
+}
+
+function render(){
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  items.forEach((it,i)=>{
+    const card = document.createElement('div');
+    card.className = 'card' + (it.isMain ? ' main-sel':'');
+    const num = String(i+1).padStart(SPEC[mode].digits,'0');
+    card.innerHTML = `
+      <span class="num">${num}</span>
+      <span class="star">★メイン</span>
+      <img class="thumb" alt="${it.name}">
+      <div class="status">
+        ${it.needResize ? '<span class="fix">リサイズします</span>' : '<span class="ok">サイズOK</span>'}<br>
+        ${it.opaque ? '<span class="fix">背景不透過かも</span>' : '<span class="ok">透過OK</span>'}
+      </div>
+      <div class="card-btns">
+        <button data-act="left">◀</button>
+        <button data-act="del" class="del">✕</button>
+        <button data-act="right">▶</button>
+      </div>`;
+    card.querySelector('.thumb').src = it.img.src;
+    card.querySelector('.thumb').onclick = ()=>{
+      if(mode !== 'stamp') return;
+      items.forEach(x=>x.isMain = false);
+      it.isMain = true;
+      render();
+    };
+    card.querySelector('[data-act=del]').onclick = ()=>{ items.splice(i,1); render(); };
+    card.querySelector('[data-act=left]').onclick = ()=>{ if(i>0){[items[i-1],items[i]]=[items[i],items[i-1]]; render();} };
+    card.querySelector('[data-act=right]').onclick = ()=>{ if(i<items.length-1){[items[i+1],items[i]]=[items[i],items[i+1]]; render();} };
+    grid.appendChild(card);
+  });
+  updateSummary();
+}
+
+function updateSummary(){
+  const n = items.length;
+  $('#summary').style.display = n ? '' : 'none';
+  $('#sCount').textContent = n + '枚';
+  const valid = [8,16,24,32,40].includes(n);
+  const sv = $('#sValid');
+  sv.textContent = valid ? 'OK' : 'NG（8/16/24/32/40枚に）';
+  sv.className = 'val' + (valid ? '' : ' ng');
+  const mainSel = items.find(x=>x.isMain);
+  const sm = $('#sMain');
+  sm.textContent = mainSel ? '選択済み' : '未選択';
+  sm.className = 'val' + (mainSel ? '' : ' ng');
+  $('#sResize').textContent = items.filter(x=>x.needResize).length + '枚';
+  const so = $('#sOpaque');
+  const oc = items.filter(x=>x.opaque).length;
+  so.textContent = oc + '枚';
+  so.className = 'val' + (oc ? ' ng' : '');
+  const ready = n>0 && (mode!=='stamp' || mainSel);
+  $('#zipBtn').disabled = !ready;
+}
+
+// 指定サイズの透過キャンバスに余白つきで収める
+function fitCanvas(img, W, H, margin){
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const maxW = W - margin*2, maxH = H - margin*2;
+  const scale = Math.min(maxW/iw, maxH/ih, 1);
+  const dw = Math.round(iw*scale), dh = Math.round(ih*scale);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, Math.round((W-dw)/2), Math.round((H-dh)/2), dw, dh);
+  return c;
+}
+function toBlob(canvas){
+  return new Promise(res=>canvas.toBlob(res,'image/png'));
+}
+
+$('#zipBtn').onclick = async ()=>{
+  const btn = $('#zipBtn');
+  if(![8,16,24,32,40].includes(items.length)){
+    const ok = confirm(`現在 ${items.length}枚です。\n申請できるセット枚数は 8/16/24/32/40枚 ですが、テスト用としてこのままZIPを作成しますか？`);
+    if(!ok) return;
+  }
+  btn.disabled = true;
+  btn.textContent = '作成中…';
+  try{
+    const s = SPEC[mode];
+    const zip = new JSZip();
+    for(let i=0;i<items.length;i++){
+      const it = items[i];
+      const name = String(i+1).padStart(s.digits,'0') + '.png';
+      let blob;
+      if(it.needResize){
+        blob = await toBlob(fitCanvas(it.img, s.w, s.h, s.margin));
+      }else{
+        blob = it.file.type==='image/png' ? it.file : await toBlob(fitCanvas(it.img, s.w, s.h, 0));
+      }
+      zip.file(name, blob);
+    }
+    if(mode==='stamp'){
+      const m = items.find(x=>x.isMain);
+      zip.file('main.png', await toBlob(fitCanvas(m.img,240,240,8)));
+      zip.file('tab.png',  await toBlob(fitCanvas(m.img,96,74,4)));
+    }
+    const blob = await zip.generateAsync({type:'blob', mimeType:'application/zip'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = mode==='stamp' ? 'stamp_upload.zip' : 'emoji_upload.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    btn.textContent = 'ZIPを保存しました！';
+    setTimeout(()=>{ btn.textContent='申請用ZIPを作成'; updateSummary(); },1800);
+  }catch(err){
+    btn.textContent = 'エラーが発生しました';
+    console.error(err);
+    setTimeout(()=>{ btn.textContent='申請用ZIPを作成'; updateSummary(); },1800);
+  }
+};
+
+$('#clearBtn').onclick = ()=>{ items = []; render(); };
+</script>
+</body>
+</html>
