@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>アニメスタンプAPNGメーカー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/1.0.11/pako.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/upng-js/2.1.0/UPNG.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#FCFCF8;
+  --ink:#22211E;
+  --line:#D8D6CE;
+  --accent:#06C755;
+  --accent-dark:#049A42;
+  --soft:#F1F0E9;
+  --muted:#8A887F;
+  --warn:#E07A2E;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  font-family:'Zen Maru Gothic',sans-serif;
+  background:var(--paper);color:#22211E;line-height:1.6;
+  padding-bottom:130px;
+}
+header{padding:28px 20px 18px;border-bottom:2px dashed var(--line);max-width:720px;margin:0 auto;}
+header h1{font-size:1.3rem;font-weight:900;letter-spacing:.04em;display:flex;align-items:center;gap:10px;color:#22211E;flex-wrap:wrap;}
+header h1 .badge{background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.08em;}
+header p{font-size:.8rem;color:var(--muted);margin-top:6px;}
+header a{color:var(--accent-dark);font-weight:700;}
+main{max-width:720px;margin:0 auto;padding:8px 20px 40px;}
+section{padding:20px 0 6px;border-bottom:1px solid var(--soft);}
+.sec-label{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.12em;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.sec-label::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--accent);flex-shrink:0;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.chip{font-family:inherit;font-size:.85rem;font-weight:500;padding:7px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:#22211E;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.chip:active{transform:scale(.95);}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+.chip:disabled{opacity:.35;cursor:not-allowed;}
+.drop{
+  border:2px dashed var(--line);border-radius:20px;background:#fff;
+  padding:26px 16px;text-align:center;cursor:pointer;margin-bottom:12px;
+  color:#22211E;
+}
+.drop strong{font-weight:900;}
+.drop .sub{font-size:.75rem;color:var(--muted);margin-top:4px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;margin-bottom:12px;}
+.card{
+  background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  padding:6px;position:relative;color:#22211E;
+}
+.card.main-sel{border-color:var(--accent);border-width:2.5px;}
+.card .num{
+  position:absolute;top:4px;left:4px;background:#22211E;color:#fff;
+  font-size:.65rem;font-weight:700;padding:1px 7px;border-radius:999px;z-index:2;
+}
+.card .star{
+  position:absolute;top:4px;right:4px;z-index:2;background:var(--accent);color:#fff;
+  font-size:.6rem;font-weight:700;padding:1px 6px;border-radius:999px;display:none;
+}
+.card.main-sel .star{display:block;}
+.thumb{
+  width:100%;aspect-ratio:32/27;object-fit:contain;border-radius:8px;
+  background:
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%),
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%);
+  background-size:14px 14px;background-position:0 0,7px 7px;background-color:#fff;
+}
+.status{font-size:.6rem;font-weight:700;margin-top:4px;line-height:1.4;}
+.status .ok{color:var(--accent-dark);}
+.status .fix{color:var(--warn);}
+.card-btns{display:flex;justify-content:space-between;gap:4px;margin-top:5px;}
+.card-btns button{
+  font-family:inherit;font-size:.7rem;font-weight:700;flex:1;
+  border:1.5px solid var(--line);background:#fff;color:#22211E;
+  border-radius:8px;padding:3px 0;cursor:pointer;
+}
+.card-btns .del{color:#C0392B;}
+.preview-box{
+  background:#fff;border:1.5px solid var(--line);border-radius:20px;
+  padding:16px;text-align:center;margin-bottom:12px;
+}
+#previewCanvas{
+  width:min(320px,80%);aspect-ratio:32/27;
+  background:
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%),
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%);
+  background-size:16px 16px;background-position:0 0,8px 8px;background-color:#fff;
+  border-radius:12px;
+}
+.preview-box .meta{font-size:.72rem;color:var(--muted);margin-top:8px;}
+.mini-btns{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap;}
+.mini-btn{
+  font-family:inherit;font-size:.82rem;font-weight:700;padding:9px 18px;
+  border-radius:999px;border:2px solid #22211E;background:#fff;color:#22211E;cursor:pointer;
+}
+.mini-btn.primary{background:#22211E;color:#fff;}
+.mini-btn:disabled{opacity:.4;cursor:not-allowed;}
+.mini-btn:active{transform:scale(.96);}
+.summary{
+  background:#fff;border:2px solid #22211E;border-radius:20px;
+  box-shadow:5px 5px 0 var(--soft);padding:16px;margin-top:20px;
+  font-size:.85rem;color:#22211E;
+}
+.summary .row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--soft);}
+.summary .row:last-child{border-bottom:none;}
+.summary .val{font-weight:900;}
+.summary .val.ng{color:var(--warn);}
+.hint{font-size:.72rem;color:var(--muted);margin:4px 0 12px 4px;}
+.copybar{
+  position:fixed;bottom:0;left:0;right:0;background:rgba(252,252,248,.94);
+  backdrop-filter:blur(6px);border-top:1.5px solid var(--line);
+  padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;justify-content:center;
+}
+.btn{font-family:inherit;font-weight:700;font-size:.95rem;padding:13px 26px;border-radius:999px;cursor:pointer;border:2px solid #22211E;}
+.btn:active{transform:scale(.96);}
+.btn-main{background:var(--accent);border-color:var(--accent);color:#fff;flex:1;max-width:420px;}
+.btn-main:disabled{background:#C9C7BE;border-color:#C9C7BE;cursor:not-allowed;}
+.btn-sub{background:#fff;color:#22211E;}
+#frameInput,#apngInput{display:none;}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>アニメスタンプAPNGメーカー <span class="badge">for LINE Creators Market</span></h1>
+  <p>連番画像からAPNG作成・300KB自動圧縮・main/tab生成・申請ZIP化まで一気に<br>
+  静止画スタンプ用は <a href="./index.html">スタンプ申請ZIPメーカー</a> へ</p>
+</header>
+
+<main>
+
+<section>
+  <div class="sec-label">STEP1　フレーム画像を追加</div>
+  <div class="drop" id="frameDrop">
+    <strong>タップしてフレーム画像を選択</strong>
+    <div class="sub">複数選択OK／ファイル名順に並びます／5〜20枚・透過PNG推奨</div>
+  </div>
+  <input type="file" id="frameInput" accept="image/*,.heic,.heif" multiple>
+  <div class="grid" id="frameGrid"></div>
+  <div class="hint" id="frameHint"></div>
+</section>
+
+<section>
+  <div class="sec-label">STEP2　再生設定とプレビュー</div>
+  <div class="hint" style="margin-top:0;">1ループの長さ（LINEの仕様：ループ込みで最大4秒・無限ループ不可）</div>
+  <div class="chips" id="durChips">
+    <button class="chip on" data-v="1">1秒</button>
+    <button class="chip" data-v="2">2秒</button>
+    <button class="chip" data-v="3">3秒</button>
+    <button class="chip" data-v="4">4秒</button>
+  </div>
+  <div class="hint">ループ回数</div>
+  <div class="chips" id="loopChips">
+    <button class="chip on" data-v="1">1回</button>
+    <button class="chip" data-v="2">2回</button>
+    <button class="chip" data-v="3">3回</button>
+    <button class="chip" data-v="4">4回</button>
+  </div>
+  <div class="preview-box">
+    <canvas id="previewCanvas" width="320" height="270"></canvas>
+    <div class="meta" id="previewMeta">フレームを追加するとここでプレビューできます</div>
+    <div class="mini-btns">
+      <button class="mini-btn" id="playBtn" disabled>▶ 再生</button>
+      <button class="mini-btn primary" id="addSetBtn" disabled>APNG化してセットに追加</button>
+      <button class="mini-btn" id="dlOneBtn" disabled>APNG単体で保存</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-label">STEP3　スタンプセット（8/16/24個）</div>
+  <div class="drop" id="apngDrop" style="padding:18px 16px;">
+    <strong>作成済みのAPNGを直接追加</strong>
+    <div class="sub">他ツールで作ったAPNGもここから読み込めます</div>
+  </div>
+  <input type="file" id="apngInput" accept=".png,image/png,image/apng" multiple>
+  <div class="grid" id="setGrid"></div>
+  <div class="hint">★ サムネイルをタップするとメイン画像（main.png / tab.png の元）に指定できます</div>
+
+  <div class="summary" id="summary" style="display:none;">
+    <div class="row"><span>セット数</span><span class="val" id="sCount">0</span></div>
+    <div class="row"><span>セット個数（8/16/24）</span><span class="val" id="sValid">-</span></div>
+    <div class="row"><span>メイン画像</span><span class="val" id="sMain">未選択</span></div>
+    <div class="row"><span>300KB超え</span><span class="val" id="sOver">0個</span></div>
+  </div>
+</section>
+
+</main>
+
+<div class="copybar">
+  <button class="btn btn-sub" id="clearBtn">全削除</button>
+  <button class="btn btn-main" id="zipBtn" disabled>申請用ZIPを作成</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+
+// LINEアニメーションスタンプ仕様
+const STAMP_W = 320, STAMP_H = 270, STAMP_MARGIN = 10;
+const MAIN_W = 240, MAIN_H = 240, MAIN_MARGIN = 8;
+const TAB_W = 96, TAB_H = 74, TAB_MARGIN = 4;
+const MAX_BYTES = 300 * 1024;
+const VALID_COUNTS = [8, 16, 24];
+
+let frames = [];      // {name, img} 作成中スタンプのフレーム
+let setItems = [];    // {name, u8, kb, frameCanvases, delays, loops, thumbURL, isMain, over}
+let duration = 1;     // 1ループ秒数
+let loops = 1;
+let playToken = 0;    // プレビュー再生の世代管理
+
+// ---------- 共通ユーティリティ ----------
+
+function loadImage(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onerror = ()=>rej(new Error('ファイルを読み取れませんでした'));
+    r.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>res(img);
+      img.onerror = ()=>rej(new Error('画像として解釈できませんでした'));
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function normalizeFile(f){
+  const isHeic = /\.hei[cf]$/i.test(f.name) || /heic|heif/i.test(f.type);
+  if(!isHeic) return f;
+  const converted = await heic2any({blob:f, toType:'image/png'});
+  const blob = Array.isArray(converted) ? converted[0] : converted;
+  return new File([blob], f.name.replace(/\.hei[cf]$/i,'.png'), {type:'image/png'});
+}
+
+// 透過キャンバスに余白つきで収める（source は Image でも Canvas でもOK）
+function fitCanvas(src, W, H, margin){
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
+  const maxW = W - margin*2, maxH = H - margin*2;
+  const scale = Math.min(maxW/iw, maxH/ih, 1);
+  const dw = Math.round(iw*scale), dh = Math.round(ih*scale);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, Math.round((W-dw)/2), Math.round((H-dh)/2), dw, dh);
+  return c;
+}
+
+function toBlob(canvas){
+  return new Promise(res=>canvas.toBlob(res,'image/png'));
+}
+
+function downloadBlob(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+}
+
+// ---------- APNG エンコード ----------
+
+// CRC32（PNGチャンク書き換え用）
+const CRC_TABLE = (()=>{
+  const t = new Uint32Array(256);
+  for(let n=0;n<256;n++){
+    let c=n;
+    for(let k=0;k<8;k++) c = (c&1) ? 0xEDB88320 ^ (c>>>1) : c>>>1;
+    t[n]=c;
+  }
+  return t;
+})();
+function crc32(u8, off, len){
+  let c = 0xFFFFFFFF;
+  for(let i=off;i<off+len;i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c>>>8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function readU32(u8,i){ return (u8[i]<<24 | u8[i+1]<<16 | u8[i+2]<<8 | u8[i+3])>>>0; }
+function writeU32(u8,i,v){ u8[i]=(v>>>24)&255; u8[i+1]=(v>>>16)&255; u8[i+2]=(v>>>8)&255; u8[i+3]=v&255; }
+
+// acTL チャンクの num_plays を書き換える（UPNGは無限ループで出力するため、
+// LINEの仕様＝有限ループに合わせて必ず上書きする）
+function setLoopCount(u8, loops){
+  for(let i=8; i+12<=u8.length;){
+    const len = readU32(u8,i);
+    const type = String.fromCharCode(u8[i+4],u8[i+5],u8[i+6],u8[i+7]);
+    if(type === 'acTL'){
+      writeU32(u8, i+12, loops);                    // data = num_frames(4) + num_plays(4)
+      writeU32(u8, i+8+len, crc32(u8, i+4, 4+len)); // CRCはtype+dataに対して再計算
+      return u8;
+    }
+    i += 12 + len;
+  }
+  return u8;
+}
+function getLoopCount(u8){
+  for(let i=8; i+12<=u8.length;){
+    const len = readU32(u8,i);
+    const type = String.fromCharCode(u8[i+4],u8[i+5],u8[i+6],u8[i+7]);
+    if(type === 'acTL') return readU32(u8, i+12);
+    i += 12 + len;
+  }
+  return null; // acTLなし＝静止画
+}
+
+// canvasの配列をAPNGにする。300KBを超えたら減色して再挑戦。
+// 戻り値 {u8, kb, cnum}
+function encodeAPNG(canvases, W, H, delays, loopCount){
+  const bufs = canvases.map(c=>{
+    const ctx = c.getContext('2d');
+    return ctx.getImageData(0,0,W,H).data.buffer;
+  });
+  const tries = [0, 256, 128, 64, 32]; // 0=フルカラー、以降は色数
+  let best = null;
+  for(const cnum of tries){
+    const ab = UPNG.encode(bufs, W, H, cnum, delays);
+    const u8 = setLoopCount(new Uint8Array(ab), loopCount);
+    best = {u8, kb: u8.length/1024, cnum};
+    if(u8.length <= MAX_BYTES) break;
+  }
+  return best;
+}
+
+// APNGをデコードしてフレームcanvas配列とdelayに戻す（既存APNG読み込み・main生成用）
+function decodeAPNG(arrayBuffer){
+  const png = UPNG.decode(arrayBuffer);
+  const rgba = UPNG.toRGBA8(png); // 合成済みフルフレームのArrayBuffer配列
+  const canvases = rgba.map(buf=>{
+    const c = document.createElement('canvas');
+    c.width = png.width; c.height = png.height;
+    const imgData = new ImageData(new Uint8ClampedArray(buf), png.width, png.height);
+    c.getContext('2d').putImageData(imgData, 0, 0);
+    return c;
+  });
+  const delays = (png.frames && png.frames.length)
+    ? png.frames.map(f=>f.delay)
+    : [1000];
+  return {canvases, delays, w:png.width, h:png.height};
+}
+
+// ---------- STEP1 フレーム管理 ----------
+
+$('#frameDrop').onclick = ()=> $('#frameInput').click();
+$('#frameInput').onchange = async e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  if(!files.length) return;
+  const dropEl = $('#frameDrop');
+  const orig = dropEl.innerHTML;
+  dropEl.innerHTML = '<strong>読み込み中…</strong>';
+  const failed = [];
+  for(const f of files){
+    try{
+      const file = await normalizeFile(f);
+      const img = await loadImage(file);
+      frames.push({name:file.name, img});
+    }catch(err){
+      console.error(f.name, err);
+      failed.push(f.name);
+    }
+  }
+  frames.sort((a,b)=> a.name.localeCompare(b.name,'ja',{numeric:true}));
+  dropEl.innerHTML = orig;
+  renderFrames();
+  if(failed.length) alert('読み込めなかった画像があります：\n' + failed.join('\n'));
+};
+
+function renderFrames(){
+  const grid = $('#frameGrid');
+  grid.innerHTML = '';
+  frames.forEach((fr,i)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <span class="num">${i+1}</span>
+      <img class="thumb" alt="${fr.name}">
+      <div class="card-btns">
+        <button data-act="left">◀</button>
+        <button data-act="del" class="del">✕</button>
+        <button data-act="right">▶</button>
+      </div>`;
+    card.querySelector('.thumb').src = fr.img.src;
+    card.querySelector('[data-act=del]').onclick = ()=>{ frames.splice(i,1); renderFrames(); };
+    card.querySelector('[data-act=left]').onclick = ()=>{ if(i>0){[frames[i-1],frames[i]]=[frames[i],frames[i-1]]; renderFrames();} };
+    card.querySelector('[data-act=right]').onclick = ()=>{ if(i<frames.length-1){[frames[i+1],frames[i]]=[frames[i],frames[i+1]]; renderFrames();} };
+    grid.appendChild(card);
+  });
+  updateMakerState();
+}
+
+function updateMakerState(){
+  const n = frames.length;
+  const hint = $('#frameHint');
+  if(n === 0){
+    hint.textContent = '';
+  }else if(n < 5 || n > 20){
+    hint.innerHTML = `<span style="color:var(--warn);font-weight:700;">現在 ${n}枚：LINEの仕様はフレーム数5〜20枚です</span>`;
+  }else{
+    hint.textContent = `現在 ${n}枚（仕様内）／1コマ ${Math.round(duration*1000/n)}ms 表示`;
+  }
+  const ok = n > 0;
+  $('#playBtn').disabled = !ok;
+  $('#addSetBtn').disabled = !ok;
+  $('#dlOneBtn').disabled = !ok;
+  $('#previewMeta').textContent = ok
+    ? `${n}フレーム／1ループ${duration}秒 × ${loops}回（計${duration*loops}秒）`
+    : 'フレームを追加するとここでプレビューできます';
+  drawPreviewStill();
+}
+
+// ---------- STEP2 再生設定・プレビュー ----------
+
+function bindChips(sel, onPick){
+  $(sel).addEventListener('click', e=>{
+    const c = e.target.closest('.chip');
+    if(!c || c.disabled) return;
+    document.querySelectorAll(sel+' .chip').forEach(x=>x.classList.remove('on'));
+    c.classList.add('on');
+    onPick(+c.dataset.v);
+  });
+}
+bindChips('#durChips', v=>{ duration = v; refreshLoopChips(); updateMakerState(); });
+bindChips('#loopChips', v=>{ loops = v; updateMakerState(); });
+
+// 合計4秒を超えるループ回数は選べないようにする
+function refreshLoopChips(){
+  document.querySelectorAll('#loopChips .chip').forEach(c=>{
+    const v = +c.dataset.v;
+    const invalid = duration * v > 4;
+    c.disabled = invalid;
+    if(invalid && v === loops){
+      loops = 1;
+      document.querySelectorAll('#loopChips .chip').forEach(x=>x.classList.toggle('on', +x.dataset.v===1));
+    }
+  });
+}
+
+function stampCanvases(){
+  return frames.map(fr=>fitCanvas(fr.img, STAMP_W, STAMP_H, STAMP_MARGIN));
+}
+
+function drawPreviewStill(){
+  playToken++;
+  const cv = $('#previewCanvas');
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(frames.length) ctx.drawImage(fitCanvas(frames[0].img, STAMP_W, STAMP_H, STAMP_MARGIN),0,0);
+}
+
+$('#playBtn').onclick = ()=>{
+  if(!frames.length) return;
+  const token = ++playToken;
+  const cvs = stampCanvases();
+  const delay = duration*1000/cvs.length;
+  const cv = $('#previewCanvas');
+  const ctx = cv.getContext('2d');
+  let idx = 0, loop = 0;
+  const step = ()=>{
+    if(token !== playToken) return;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.drawImage(cvs[idx],0,0);
+    idx++;
+    if(idx >= cvs.length){
+      idx = 0; loop++;
+      if(loop >= loops){ return; } // 実機同様、有限ループで停止
+    }
+    setTimeout(step, delay);
+  };
+  step();
+};
+
+function buildCurrentAPNG(){
+  const cvs = stampCanvases();
+  const delay = Math.round(duration*1000/cvs.length);
+  const delays = cvs.map(()=>delay);
+  const r = encodeAPNG(cvs, STAMP_W, STAMP_H, delays, loops);
+  return {...r, canvases:cvs, delays};
+}
+
+$('#addSetBtn').onclick = async ()=>{
+  const btn = $('#addSetBtn');
+  btn.disabled = true; btn.textContent = '作成中…';
+  await new Promise(r=>setTimeout(r,30)); // ラベル反映
+  try{
+    const r = buildCurrentAPNG();
+    setItems.push({
+      name:`スタンプ${setItems.length+1}`,
+      u8:r.u8, kb:r.kb, cnum:r.cnum,
+      frameCanvases:r.canvases, delays:r.delays, loops,
+      thumbURL:r.canvases[0].toDataURL(),
+      isMain:false,
+      over:r.u8.length > MAX_BYTES
+    });
+    frames = [];
+    renderFrames();
+    renderSet();
+    if(r.u8.length > MAX_BYTES){
+      alert(`減色しても300KBに収まりませんでした（${r.kb.toFixed(0)}KB）。\nフレーム数を減らすか、絵柄をシンプルにしてみてください。`);
+    }
+  }catch(err){
+    console.error(err);
+    alert('APNGの作成でエラーが発生しました');
+  }
+  btn.textContent = 'APNG化してセットに追加';
+  updateMakerState();
+};
+
+$('#dlOneBtn').onclick = async ()=>{
+  const btn = $('#dlOneBtn');
+  btn.disabled = true; btn.textContent = '作成中…';
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const r = buildCurrentAPNG();
+    downloadBlob(new Blob([r.u8],{type:'image/png'}), 'animation.png');
+    if(r.u8.length > MAX_BYTES){
+      alert(`※このAPNGは300KBを超えています（${r.kb.toFixed(0)}KB）`);
+    }
+  }catch(err){
+    console.error(err);
+    alert('APNGの作成でエラーが発生しました');
+  }
+  btn.textContent = 'APNG単体で保存';
+  updateMakerState();
+};
+
+// ---------- STEP3 セット管理 ----------
+
+$('#apngDrop').onclick = ()=> $('#apngInput').click();
+$('#apngInput').onchange = async e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  const failed = [];
+  for(const f of files){
+    try{
+      const ab = await f.arrayBuffer();
+      const u8 = new Uint8Array(ab);
+      const d = decodeAPNG(ab);
+      if(d.canvases.length < 2) throw new Error('アニメーションが含まれていません');
+      const lp = getLoopCount(u8);
+      setItems.push({
+        name:f.name,
+        u8, kb:u8.length/1024, cnum:null,
+        frameCanvases:d.canvases, delays:d.delays,
+        loops:(lp && lp>=1 && lp<=4) ? lp : 1,
+        thumbURL:d.canvases[0].toDataURL(),
+        isMain:false,
+        over:u8.length > MAX_BYTES,
+        loopWarn: !(lp && lp>=1 && lp<=4)
+      });
+    }catch(err){
+      console.error(f.name, err);
+      failed.push(f.name + '（' + err.message + '）');
+    }
+  }
+  renderSet();
+  if(failed.length) alert('読み込めなかったAPNGがあります：\n' + failed.join('\n'));
+};
+
+function renderSet(){
+  const grid = $('#setGrid');
+  grid.innerHTML = '';
+  setItems.forEach((it,i)=>{
+    const card = document.createElement('div');
+    card.className = 'card' + (it.isMain ? ' main-sel':'');
+    card.innerHTML = `
+      <span class="num">${String(i+1).padStart(2,'0')}</span>
+      <span class="star">★メイン</span>
+      <img class="thumb" alt="${it.name}">
+      <div class="status">
+        ${it.over ? `<span class="fix">${it.kb.toFixed(0)}KB／300KB超</span>` : `<span class="ok">${it.kb.toFixed(0)}KB OK</span>`}<br>
+        <span class="ok">${it.frameCanvases.length}コマ×${it.loops}ループ</span>
+        ${it.loopWarn ? '<br><span class="fix">ループ回数を1に補正します</span>' : ''}
+      </div>
+      <div class="card-btns">
+        <button data-act="left">◀</button>
+        <button data-act="del" class="del">✕</button>
+        <button data-act="right">▶</button>
+      </div>`;
+    card.querySelector('.thumb').src = it.thumbURL;
+    card.querySelector('.thumb').onclick = ()=>{
+      setItems.forEach(x=>x.isMain=false);
+      it.isMain = true;
+      renderSet();
+    };
+    card.querySelector('[data-act=del]').onclick = ()=>{ setItems.splice(i,1); renderSet(); };
+    card.querySelector('[data-act=left]').onclick = ()=>{ if(i>0){[setItems[i-1],setItems[i]]=[setItems[i],setItems[i-1]]; renderSet();} };
+    card.querySelector('[data-act=right]').onclick = ()=>{ if(i<setItems.length-1){[setItems[i+1],setItems[i]]=[setItems[i],setItems[i+1]]; renderSet();} };
+    grid.appendChild(card);
+  });
+  updateSummary();
+}
+
+function updateSummary(){
+  const n = setItems.length;
+  $('#summary').style.display = n ? '' : 'none';
+  $('#sCount').textContent = n + '個';
+  const valid = VALID_COUNTS.includes(n);
+  const sv = $('#sValid');
+  sv.textContent = valid ? 'OK' : 'NG（8/16/24個に）';
+  sv.className = 'val' + (valid ? '' : ' ng');
+  const mainSel = setItems.find(x=>x.isMain);
+  const sm = $('#sMain');
+  sm.textContent = mainSel ? '選択済み' : '未選択';
+  sm.className = 'val' + (mainSel ? '' : ' ng');
+  const over = setItems.filter(x=>x.over).length;
+  const so = $('#sOver');
+  so.textContent = over + '個';
+  so.className = 'val' + (over ? ' ng' : '');
+  $('#zipBtn').disabled = !(n>0 && mainSel && !over);
+}
+
+// ---------- ZIP作成 ----------
+
+$('#zipBtn').onclick = async ()=>{
+  const btn = $('#zipBtn');
+  if(!VALID_COUNTS.includes(setItems.length)){
+    const ok = confirm(`現在 ${setItems.length}個です。\n申請できるセット個数は 8/16/24個 ですが、テスト用としてこのままZIPを作成しますか？`);
+    if(!ok) return;
+  }
+  btn.disabled = true;
+  btn.textContent = '作成中…';
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const zip = new JSZip();
+    setItems.forEach((it,i)=>{
+      zip.file(String(i+1).padStart(2,'0') + '.png', it.u8);
+    });
+
+    // main.png：選択スタンプを240×240のAPNGに作り直す
+    const m = setItems.find(x=>x.isMain);
+    const mainCvs = m.frameCanvases.map(c=>fitCanvas(c, MAIN_W, MAIN_H, MAIN_MARGIN));
+    const mainR = encodeAPNG(mainCvs, MAIN_W, MAIN_H, m.delays, m.loops);
+    zip.file('main.png', mainR.u8);
+
+    // tab.png：先頭フレームから96×74の静止画
+    const tabBlob = await toBlob(fitCanvas(m.frameCanvases[0], TAB_W, TAB_H, TAB_MARGIN));
+    zip.file('tab.png', tabBlob);
+
+    const blob = await zip.generateAsync({type:'blob', mimeType:'application/zip'});
+    downloadBlob(blob, 'animation_stamp_upload.zip');
+    btn.textContent = 'ZIPを保存しました！';
+  }catch(err){
+    console.error(err);
+    btn.textContent = 'エラーが発生しました';
+  }
+  setTimeout(()=>{ btn.textContent='申請用ZIPを作成'; updateSummary(); },1800);
+};
+
+$('#clearBtn').onclick = ()=>{
+  if(frames.length + setItems.length === 0) return;
+  if(!confirm('フレームとセットを全部削除しますか？')) return;
+  frames = []; setItems = [];
+  renderFrames(); renderSet();
+};
+
+refreshLoopChips();
+</script>
+</body>
+</html>
