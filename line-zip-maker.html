@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>スタンプ申請ZIPメーカー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#FCFCF8; --ink:#22211E; --line:#D8D6CE;
+  --accent:#06C755; --accent-dark:#049A42;
+  --soft:#F1F0E9; --muted:#8A887F; --warn:#E07A2E;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  font-family:'Zen Maru Gothic',sans-serif;
+  background:var(--paper);color:#22211E;line-height:1.6;
+  padding-bottom:130px;
+}
+header{padding:26px 20px 16px;border-bottom:2px dashed var(--line);max-width:720px;margin:0 auto;}
+header h1{font-size:1.25rem;font-weight:900;letter-spacing:.04em;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#22211E;}
+header h1 .badge{background:var(--accent);color:#fff;font-size:.62rem;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.06em;}
+header p{font-size:.78rem;color:var(--muted);margin-top:6px;}
+main{max-width:720px;margin:0 auto;padding:8px 20px 40px;}
+section{padding:20px 0 6px;border-bottom:1px solid var(--soft);}
+.sec-label{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.1em;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.sec-label::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--accent);flex-shrink:0;}
+
+.banner{
+  background:#FFF4E3;border:2px solid var(--warn);border-radius:16px;
+  padding:14px 16px;margin:16px 0 4px;font-size:.8rem;line-height:1.7;color:#22211E;
+}
+.banner b{font-weight:900;color:var(--warn);}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.chip{font-family:inherit;font-size:.85rem;font-weight:500;padding:7px 14px;border-radius:999px;
+  border:1.5px solid var(--line);background:#fff;color:#22211E;cursor:pointer;
+  user-select:none;-webkit-user-select:none;}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+
+input[type=file]{
+  display:block;width:100%;font-family:inherit;font-size:.8rem;
+  padding:10px;background:#fff;border:1.5px solid var(--line);
+  border-radius:12px;color:#22211E;margin-bottom:10px;
+}
+input[type=file]::file-selector-button{
+  font-family:inherit;font-weight:700;font-size:.8rem;
+  background:var(--accent);color:#fff;border:none;
+  border-radius:999px;padding:8px 16px;margin-right:10px;cursor:pointer;
+}
+.native-label{font-size:.72rem;font-weight:700;color:var(--muted);margin-bottom:5px;}
+.hint{font-size:.72rem;color:var(--muted);margin:2px 0 12px 2px;}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-bottom:10px;}
+.card{
+  background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  padding:6px;position:relative;color:#22211E;
+  touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.8,.3,1);
+}
+.card.dragging{
+  touch-action:none;transition:none;position:fixed;z-index:999;margin:0;
+  box-shadow:0 10px 24px rgba(0,0,0,.25);
+  border-color:var(--accent);border-width:2.5px;opacity:.96;pointer-events:none;
+}
+.placeholder{border:2px dashed var(--accent);background:rgba(6,199,85,.06);}
+.grid.drag-active .card:not(.dragging){opacity:.75;}
+.card .num{position:absolute;top:4px;left:4px;background:#22211E;color:#fff;
+  font-size:.64rem;font-weight:700;padding:1px 7px;border-radius:999px;z-index:2;}
+.thumb{
+  width:100%;aspect-ratio:37/32;object-fit:contain;border-radius:8px;
+  background:
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%),
+    linear-gradient(45deg,#EAE9E2 25%,transparent 25%,transparent 75%,#EAE9E2 75%);
+  background-size:14px 14px;background-position:0 0,7px 7px;background-color:#fff;
+}
+.status{font-size:.6rem;font-weight:700;margin-top:4px;line-height:1.4;}
+.status .ok{color:var(--accent-dark);}
+.status .fix{color:var(--warn);}
+.card-btns{display:flex;justify-content:space-between;gap:4px;margin-top:5px;}
+.card-btns button{
+  font-family:inherit;font-size:.7rem;font-weight:700;flex:1;
+  border:1.5px solid var(--line);background:#fff;color:#22211E;
+  border-radius:8px;padding:3px 0;cursor:pointer;
+}
+.card-btns .del{color:#C0392B;}
+
+.special-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;}
+.special-title{font-size:.78rem;font-weight:700;margin-bottom:6px;color:#22211E;}
+.special-title span{font-weight:400;color:var(--muted);font-size:.68rem;}
+.slot{background:#fff;border:2px solid var(--accent);border-radius:14px;padding:8px;}
+.slot .thumb.sq{aspect-ratio:1/1;}
+.slot .thumb.tabsize{aspect-ratio:96/74;}
+.clear-btn{
+  width:100%;margin-top:6px;font-family:inherit;font-size:.72rem;font-weight:700;
+  border:1.5px solid var(--line);background:#fff;color:#C0392B;
+  border-radius:8px;padding:4px 0;cursor:pointer;
+}
+
+.summary{
+  background:#fff;border:2px solid #22211E;border-radius:20px;
+  box-shadow:5px 5px 0 var(--soft);padding:16px;margin-top:20px;font-size:.84rem;color:#22211E;
+}
+.summary .row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--soft);}
+.summary .row:last-child{border-bottom:none;}
+.summary .val{font-weight:900;text-align:right;}
+.summary .val.ng{color:var(--warn);}
+
+.copybar{
+  position:fixed;bottom:0;left:0;right:0;background:rgba(252,252,248,.94);
+  backdrop-filter:blur(6px);border-top:1.5px solid var(--line);
+  padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  display:flex;gap:10px;justify-content:center;z-index:100;
+}
+.btn{font-family:inherit;font-weight:700;font-size:.95rem;padding:13px 24px;border-radius:999px;cursor:pointer;border:2px solid #22211E;}
+.btn-main{background:var(--accent);border-color:var(--accent);color:#fff;flex:1;max-width:420px;}
+.btn-main:disabled{background:#C9C7BE;border-color:#C9C7BE;cursor:not-allowed;}
+.btn-sub{background:#fff;color:#22211E;}
+
+body.drag-lock{overflow:hidden;position:fixed;width:100%;overscroll-behavior:none;}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>スタンプ申請ZIPメーカー <span class="badge">for LINE Creators Market</span></h1>
+  <p>リネーム・リサイズ・メイン/タブ画像・ZIP化まで一気に</p>
+</header>
+
+<main>
+
+<div class="banner" id="sandboxWarn" style="display:none;">
+  <b>⚠️ このままではZIPを保存できません</b><br>
+  プレビュー表示ではダウンロードが制限されています。<br>
+  このHTMLをiPhoneに保存し、<b>ファイルAppでタップして開く</b>と保存できます。
+</div>
+
+<section>
+  <div class="sec-label">タイプ</div>
+  <div class="chips" id="mode">
+    <button class="chip on" data-v="stamp">スタンプ（370×320）</button>
+    <button class="chip" data-v="emoji">絵文字（180×180）</button>
+  </div>
+  <div class="hint" id="modeHint">01〜40にリネーム＋main.png(240×240)とtab.png(96×74)を同梱します</div>
+</section>
+
+<section>
+  <div class="sec-label">スタンプ本体</div>
+  <div class="native-label">画像を選択（複数選択OK・ファイル名順に並びます）</div>
+  <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple>
+  <div class="grid" id="grid"></div>
+  <div class="hint" id="dragHint" style="display:none;">画像を長押しするとつまめます。そのまま動かすと並び替わります</div>
+</section>
+
+<section id="specialSec">
+  <div class="sec-label">メイン画像・タブ画像</div>
+  <div class="special-row">
+    <div>
+      <div class="special-title">★ メイン <span>240×240</span></div>
+      <div class="native-label">未設定なら01を流用</div>
+      <input type="file" id="fileMain" accept="image/*,.heic,.heif">
+      <div class="slot" id="slotMain" style="display:none;">
+        <img class="thumb sq" id="thumbMain" alt="メイン画像">
+        <button class="clear-btn" data-clear="main">✕ 解除</button>
+      </div>
+    </div>
+    <div>
+      <div class="special-title">■ タブ <span>96×74</span></div>
+      <div class="native-label">未設定ならメインを流用</div>
+      <input type="file" id="fileTab" accept="image/*,.heic,.heif">
+      <div class="slot" id="slotTab" style="display:none;">
+        <img class="thumb tabsize" id="thumbTab" alt="タブ画像">
+        <button class="clear-btn" data-clear="tab">✕ 解除</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="summary" id="summary" style="display:none;">
+  <div class="row"><span>スタンプ枚数</span><span class="val" id="sCount">0</span></div>
+  <div class="row"><span>セット枚数</span><span class="val" id="sValid">-</span></div>
+  <div class="row" id="mainRow"><span>メイン画像</span><span class="val" id="sMain">-</span></div>
+  <div class="row" id="tabRow"><span>タブ画像</span><span class="val" id="sTab">-</span></div>
+  <div class="row"><span>要リサイズ</span><span class="val" id="sResize">0枚</span></div>
+  <div class="row"><span>背景が不透過かも</span><span class="val" id="sOpaque">0枚</span></div>
+</div>
+
+</main>
+
+<div class="copybar">
+  <button class="btn btn-sub" id="clearBtn">全削除</button>
+  <button class="btn btn-main" id="zipBtn" disabled>申請用ZIPを作成</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+
+let items = [];        // スタンプ本体
+let mainSlot = null;   // 専用メイン画像
+let tabSlot  = null;   // 専用タブ画像
+let mode = 'stamp';
+
+const SPEC = {
+  stamp:{w:370,h:320,margin:10,digits:2},
+  emoji:{w:180,h:180,margin:6, digits:3}
+};
+
+/* ===== 環境判定 ===== */
+const isEmbedded = (()=>{ try{ return window.self !== window.top; }catch(e){ return true; } })();
+if(isEmbedded) $('#sandboxWarn').style.display = '';
+
+/* ===== タイプ切替 ===== */
+$('#mode').addEventListener('click', e=>{
+  const c = e.target.closest('.chip'); if(!c) return;
+  document.querySelectorAll('#mode .chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on');
+  mode = c.dataset.v;
+  $('#modeHint').textContent = mode==='stamp'
+    ? '01〜40にリネーム＋main.png(240×240)とtab.png(96×74)を同梱します'
+    : '001〜にリネームします（メイン画像は申請画面で番号指定するため不要）';
+  $('#specialSec').style.display = mode==='stamp' ? '' : 'none';
+  items.forEach(recheck);
+  render();
+});
+
+/* ===== 画像読み込み ===== */
+function loadImage(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onerror = ()=>rej(new Error('ファイルを読み取れませんでした'));
+    r.onload = ()=>{
+      const img = new Image();
+      img.onload = ()=>res(img);
+      img.onerror = ()=>rej(new Error('画像として解釈できませんでした'));
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function fileToItem(f){
+  let file = f;
+  const isHeic = /\.hei[cf]$/i.test(f.name) || /heic|heif/i.test(f.type);
+  if(isHeic){
+    const conv = await heic2any({blob:f, toType:'image/png'});
+    const blob = Array.isArray(conv) ? conv[0] : conv;
+    file = new File([blob], f.name.replace(/\.hei[cf]$/i,'.png'), {type:'image/png'});
+  }
+  const img = await loadImage(file);
+  const it = {file, name:file.name, img, w:img.naturalWidth, h:img.naturalHeight};
+  analyze(it);
+  return it;
+}
+
+function analyze(it){
+  const c = document.createElement('canvas');
+  c.width = it.w; c.height = it.h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(it.img,0,0);
+  const pts = [[0,0],[it.w-1,0],[0,it.h-1],[it.w-1,it.h-1],
+               [Math.floor(it.w/2),0],[0,Math.floor(it.h/2)]];
+  let opaque = 0;
+  try{
+    for(const [x,y] of pts){
+      if(ctx.getImageData(x,y,1,1).data[3] === 255) opaque++;
+    }
+  }catch(e){ opaque = 0; }
+  it.opaque = opaque === pts.length;
+  recheck(it);
+}
+
+function recheck(it){
+  const s = SPEC[mode];
+  it.needResize = !(it.w === s.w && it.h === s.h);
+}
+
+/* スタンプ本体 */
+$('#fileInput').onchange = async e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  if(!files.length) return;
+  const hint = $('#dragHint');
+  hint.style.display = ''; hint.textContent = '読み込み中…（HEICは変換に少し時間がかかります）';
+  const failed = [];
+  for(const f of files){
+    try{ items.push(await fileToItem(f)); }
+    catch(err){ console.error(f.name, err); failed.push(f.name); }
+  }
+  items.sort((a,b)=> a.name.localeCompare(b.name,'ja',{numeric:true}));
+  render();
+  if(failed.length) alert('読み込めなかった画像があります：\n' + failed.join('\n'));
+};
+
+/* メイン・タブ */
+function bindSlot(inputId, which){
+  $('#'+inputId).onchange = async e=>{
+    const f = e.target.files[0];
+    e.target.value = '';
+    if(!f) return;
+    try{
+      const it = await fileToItem(f);
+      if(which==='main') mainSlot = it; else tabSlot = it;
+      render();
+    }catch(err){
+      console.error(err);
+      alert('この画像は読み込めませんでした：\n' + f.name);
+    }
+  };
+}
+bindSlot('fileMain','main');
+bindSlot('fileTab','tab');
+
+document.addEventListener('click', e=>{
+  const b = e.target.closest('.clear-btn'); if(!b) return;
+  if(b.dataset.clear === 'main') mainSlot = null; else tabSlot = null;
+  render();
+});
+
+/* ===== 描画 ===== */
+function render(){
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  items.forEach((it,i)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.idx = i;
+    card.innerHTML =
+      '<span class="num">' + String(i+1).padStart(SPEC[mode].digits,'0') + '</span>' +
+      '<img class="thumb" draggable="false" alt="">' +
+      '<div class="status">' +
+        (it.needResize ? '<span class="fix">リサイズします</span>' : '<span class="ok">サイズOK</span>') +
+        '<br>' +
+        (it.opaque ? '<span class="fix">背景不透過かも</span>' : '<span class="ok">透過OK</span>') +
+      '</div>' +
+      '<div class="card-btns">' +
+        '<button data-act="left">◀</button>' +
+        '<button data-act="del" class="del">✕</button>' +
+        '<button data-act="right">▶</button>' +
+      '</div>';
+    card.querySelector('.thumb').src = it.img.src;
+    card.querySelector('[data-act=del]').onclick = ()=>{ items.splice(i,1); render(); };
+    card.querySelector('[data-act=left]').onclick = ()=>{
+      if(i>0){ [items[i-1],items[i]]=[items[i],items[i-1]]; render(); } };
+    card.querySelector('[data-act=right]').onclick = ()=>{
+      if(i<items.length-1){ [items[i+1],items[i]]=[items[i],items[i+1]]; render(); } };
+    attachDrag(card);
+    grid.appendChild(card);
+  });
+  $('#dragHint').style.display = items.length > 1 ? '' : 'none';
+  $('#dragHint').textContent = '画像を長押しするとつまめます。そのまま動かすと並び替わります';
+  renderSlots();
+  updateSummary();
+}
+
+function renderSlots(){
+  if(mainSlot){ $('#slotMain').style.display=''; $('#thumbMain').src = mainSlot.img.src; }
+  else { $('#slotMain').style.display='none'; }
+  if(tabSlot){ $('#slotTab').style.display=''; $('#thumbTab').src = tabSlot.img.src; }
+  else { $('#slotTab').style.display='none'; }
+}
+
+function updateSummary(){
+  const n = items.length;
+  $('#summary').style.display = n ? '' : 'none';
+  $('#sCount').textContent = n + '枚';
+
+  const valid = [8,16,24,32,40].includes(n);
+  const sv = $('#sValid');
+  sv.textContent = valid ? 'OK' : 'NG（8/16/24/32/40枚）';
+  sv.className = 'val' + (valid ? '' : ' ng');
+
+  $('#mainRow').style.display = mode==='stamp' ? '' : 'none';
+  $('#tabRow').style.display  = mode==='stamp' ? '' : 'none';
+  $('#sMain').textContent = mainSlot ? '専用画像' : '01から生成';
+  $('#sTab').textContent  = tabSlot ? '専用画像' : (mainSlot ? 'メインから生成' : '01から生成');
+
+  $('#sResize').textContent = items.filter(x=>x.needResize).length + '枚';
+  const oc = items.filter(x=>x.opaque).length
+           + (mainSlot && mainSlot.opaque ? 1 : 0)
+           + (tabSlot && tabSlot.opaque ? 1 : 0);
+  const so = $('#sOpaque');
+  so.textContent = oc + '枚';
+  so.className = 'val' + (oc ? ' ng' : '');
+
+  $('#zipBtn').disabled = n === 0;
+}
+
+/* ===== 長押しドラッグ並べ替え ===== */
+let drag = null;
+let scrollLockY = 0;
+
+function attachDrag(card){
+  card.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.card-btns')) return;
+    const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+    const timer = setTimeout(()=>{ cleanup(); beginDrag(card, sx, sy, pid); }, 220);
+    const onMove = ev=>{
+      if(Math.abs(ev.clientX-sx) > 8 || Math.abs(ev.clientY-sy) > 8){ clearTimeout(timer); cleanup(); }
+    };
+    const onUp = ()=>{ clearTimeout(timer); cleanup(); };
+    function cleanup(){
+      card.removeEventListener('pointermove', onMove);
+      card.removeEventListener('pointerup', onUp);
+      card.removeEventListener('pointercancel', onUp);
+    }
+    card.addEventListener('pointermove', onMove);
+    card.addEventListener('pointerup', onUp);
+    card.addEventListener('pointercancel', onUp);
+  });
+}
+
+function lockScroll(){
+  scrollLockY = window.scrollY;
+  document.body.style.top = '-' + scrollLockY + 'px';
+  document.body.classList.add('drag-lock');
+}
+function unlockScroll(){
+  document.body.classList.remove('drag-lock');
+  document.body.style.top = '';
+  window.scrollTo(0, scrollLockY);
+}
+function blockTouch(e){ if(drag) e.preventDefault(); }
+
+function beginDrag(card, x, y, pointerId){
+  if(navigator.vibrate) navigator.vibrate(12);
+  const rect = card.getBoundingClientRect();
+
+  const ph = document.createElement('div');
+  ph.className = 'card placeholder';
+  ph.style.height = rect.height + 'px';
+  card.parentNode.insertBefore(ph, card);
+
+  drag = { card, ph, from:Number(card.dataset.idx), offX:x-rect.left, offY:y-rect.top };
+
+  card.classList.add('dragging');
+  card.style.width  = rect.width + 'px';
+  card.style.height = rect.height + 'px';
+  lockScroll();
+  positionCard(x, y);
+  $('#grid').classList.add('drag-active');
+  try{ card.setPointerCapture(pointerId); }catch(err){}
+
+  document.addEventListener('pointermove', onDragMove, {passive:false});
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+  document.addEventListener('touchmove', blockTouch, {passive:false});
+}
+
+function positionCard(x, y){
+  drag.card.style.left = (x - drag.offX) + 'px';
+  drag.card.style.top  = (y - drag.offY) + 'px';
+}
+
+function onDragMove(e){
+  if(!drag) return;
+  e.preventDefault();
+  positionCard(e.clientX, e.clientY);
+  const target = cardUnder(e.clientX, e.clientY);
+  if(target !== null && target !== drag.from){
+    const [moved] = items.splice(drag.from, 1);
+    items.splice(target, 0, moved);
+    drag.from = target;
+    reorderDOM();
+  }
+}
+
+function cardUnder(x, y){
+  const cards = [...$('#grid').children].filter(c=>
+    !c.classList.contains('dragging') && !c.classList.contains('placeholder'));
+  for(const c of cards){
+    const r = c.getBoundingClientRect();
+    if(x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return Number(c.dataset.idx);
+  }
+  return null;
+}
+
+function reorderDOM(){
+  const grid = $('#grid');
+  const others = [...grid.children].filter(c=>
+    !c.classList.contains('dragging') && !c.classList.contains('placeholder'));
+  grid.innerHTML = '';
+  let oi = 0;
+  for(let i=0;i<items.length;i++){
+    if(i === drag.from) grid.appendChild(drag.ph);
+    else grid.appendChild(others[oi++]);
+  }
+  grid.appendChild(drag.card);
+  let n = 0;
+  [...grid.children].forEach(c=>{
+    if(c === drag.card) return;
+    c.dataset.idx = n;
+    const numEl = c.querySelector('.num');
+    if(numEl) numEl.textContent = String(n+1).padStart(SPEC[mode].digits,'0');
+    n++;
+  });
+}
+
+function endDrag(){
+  if(!drag) return;
+  const c = drag.card;
+  c.classList.remove('dragging');
+  c.style.left = c.style.top = c.style.width = c.style.height = '';
+  if(drag.ph && drag.ph.parentNode) drag.ph.remove();
+  $('#grid').classList.remove('drag-active');
+  drag = null;
+  document.removeEventListener('pointermove', onDragMove);
+  document.removeEventListener('pointerup', endDrag);
+  document.removeEventListener('pointercancel', endDrag);
+  document.removeEventListener('touchmove', blockTouch);
+  unlockScroll();
+  render();
+}
+
+/* ===== 出力 ===== */
+function fitCanvas(img, W, H, margin){
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const scale = Math.min((W-margin*2)/iw, (H-margin*2)/ih, 1);
+  const dw = Math.round(iw*scale), dh = Math.round(ih*scale);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, Math.round((W-dw)/2), Math.round((H-dh)/2), dw, dh);
+  return c;
+}
+function toBlob(canvas){ return new Promise(res=>canvas.toBlob(res,'image/png')); }
+
+async function saveZip(blob, filename){
+  const file = new File([blob], filename, {type:'application/zip'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:filename}); return true; }
+    catch(err){
+      if(err && err.name === 'AbortError') return true;
+      console.warn('share不可', err);
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 120000);
+  if(isEmbedded){
+    alert('プレビュー表示ではファイルを保存できません。\n\nこのHTMLをiPhoneに保存し、ファイルAppでタップして開いてから実行してください。');
+    return false;
+  }
+  return true;
+}
+
+$('#zipBtn').onclick = async ()=>{
+  const btn = $('#zipBtn');
+  if(![8,16,24,32,40].includes(items.length)){
+    if(!confirm('スタンプ本体は現在 ' + items.length + '枚です。\n申請できるのは 8/16/24/32/40枚 ですが、このままZIPを作成しますか？')) return;
+  }
+  btn.disabled = true;
+  btn.textContent = '作成中…';
+  try{
+    const s = SPEC[mode];
+    const zip = new JSZip();
+    for(let i=0;i<items.length;i++){
+      const it = items[i];
+      const name = String(i+1).padStart(s.digits,'0') + '.png';
+      const blob = it.needResize
+        ? await toBlob(fitCanvas(it.img, s.w, s.h, s.margin))
+        : (it.file.type==='image/png' ? it.file : await toBlob(fitCanvas(it.img, s.w, s.h, 0)));
+      zip.file(name, blob);
+    }
+    if(mode==='stamp'){
+      const mainSrc = mainSlot || items[0];
+      const tabSrc  = tabSlot || mainSlot || items[0];
+      zip.file('main.png', await toBlob(fitCanvas(mainSrc.img,240,240,8)));
+      zip.file('tab.png',  await toBlob(fitCanvas(tabSrc.img,96,74,4)));
+    }
+    const blob = await zip.generateAsync({type:'blob'});
+    const ok = await saveZip(blob, mode==='stamp' ? 'stamp_upload.zip' : 'emoji_upload.zip');
+    btn.textContent = ok ? 'ZIPを書き出しました！' : '保存できませんでした';
+  }catch(err){
+    console.error(err);
+    btn.textContent = 'エラーが発生しました';
+  }
+  setTimeout(()=>{ btn.textContent='申請用ZIPを作成'; updateSummary(); }, 2000);
+};
+
+$('#clearBtn').onclick = ()=>{
+  if(items.length && !confirm('すべて削除しますか？')) return;
+  items = []; mainSlot = null; tabSlot = null;
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
